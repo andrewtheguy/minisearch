@@ -3,9 +3,9 @@ mod backend;
 mod cli;
 mod config;
 mod error;
-mod server;
 mod indexer;
 mod search;
+mod server;
 mod state;
 mod webdav;
 
@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
 use anyhow::Context;
-use axum::{routing::get, Router};
+use axum::{Router, routing::get};
 use clap::Parser;
 use cli::{Cli, Commands};
 use log::{error, info};
@@ -47,7 +47,9 @@ async fn preflight(
     let index_path = work_dir.join(config::INDEX_DIR);
 
     if check_connectivity {
-        backend.check_connectivity().await
+        backend
+            .check_connectivity()
+            .await
             .with_context(|| format!("failed to verify {} connectivity", profile_config.backend))?;
         info!("{} connectivity verified", profile_config.backend);
     }
@@ -56,7 +58,10 @@ async fn preflight(
         .ok_or_else(|| anyhow::anyhow!("state.json not found or not parseable at {work_dir:?} — run `minisearch index --profile {profile_name}` first"))?;
     let last_indexed = index_state.last_indexed.as_deref()
         .ok_or_else(|| anyhow::anyhow!("index build not complete at {work_dir:?} — wait for `minisearch index --profile {profile_name}` to finish"))?;
-    info!("last indexed: {last_indexed}, bucket_id: {:?}", index_state.bucket_id);
+    info!(
+        "last indexed: {last_indexed}, bucket_id: {:?}",
+        index_state.bucket_id
+    );
 
     let index = search::open_index(&index_path)
         .ok_or_else(|| anyhow::anyhow!("search index not found at {index_path:?} — run `minisearch index --profile {profile_name}` first"))?;
@@ -82,7 +87,10 @@ async fn main() -> anyhow::Result<()> {
     let config = config::AppConfig::load(&cli.config).await?;
 
     match cli.command {
-        Commands::Index { profile: profile_name, every } => {
+        Commands::Index {
+            profile: profile_name,
+            every,
+        } => {
             let profile = config
                 .profiles
                 .iter()
@@ -103,9 +111,7 @@ async fn main() -> anyhow::Result<()> {
         }
         Commands::Status { profile: filter } => {
             let profiles: Vec<_> = if let Some(name) = &filter {
-                config.profiles.iter()
-                    .filter(|p| p.name == *name)
-                    .collect()
+                config.profiles.iter().filter(|p| p.name == *name).collect()
             } else {
                 config.profiles.iter().collect()
             };
@@ -124,16 +130,24 @@ async fn main() -> anyhow::Result<()> {
                 println!("profile:      {}", profile.name);
                 println!("description:  {}", profile.description);
                 println!("backend:      {}", profile.backend);
-                println!("index:        {}", if index_exists { "exists" } else { "not found" });
+                println!(
+                    "index:        {}",
+                    if index_exists { "exists" } else { "not found" }
+                );
                 println!("last indexed: {last_indexed}");
                 println!();
             }
         }
-        Commands::CheckIndexReady { profile: profile_name } => {
+        Commands::CheckIndexReady {
+            profile: profile_name,
+        } => {
             preflight(&config, &profile_name, false).await?;
             println!("ready");
         }
-        Commands::Serve { profile: profile_name, bind } => {
+        Commands::Serve {
+            profile: profile_name,
+            bind,
+        } => {
             let pf = preflight(&config, &profile_name, true).await?;
 
             let signing_secret: [u8; 32] = rand::rng().random();

@@ -125,12 +125,7 @@ impl Backend {
     pub async fn head_content_type(&self, key: &str) -> anyhow::Result<Option<String>> {
         match self {
             Backend::S3 { client, bucket } => {
-                let head = client
-                    .head_object()
-                    .bucket(bucket)
-                    .key(key)
-                    .send()
-                    .await?;
+                let head = client.head_object().bucket(bucket).key(key).send().await?;
                 Ok(head.content_type().map(|s| s.to_string()))
             }
             Backend::WebDav(client) => client.head_content_type(key).await,
@@ -184,9 +179,8 @@ impl Backend {
                         Ok(Some(trimmed))
                     }
                     Err(err) => {
-                        let is_not_found = err
-                            .as_service_error()
-                            .is_some_and(|e| e.is_no_such_key());
+                        let is_not_found =
+                            err.as_service_error().is_some_and(|e| e.is_no_such_key());
                         if is_not_found {
                             Ok(None)
                         } else {

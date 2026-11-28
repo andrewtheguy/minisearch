@@ -1,4 +1,4 @@
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use log::debug;
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -98,7 +98,10 @@ impl WebDavClient {
         let mut queue: Vec<String> = vec![String::new()];
 
         while let Some(path) = queue.pop() {
-            debug!("PROPFIND listing: {}", if path.is_empty() { "/" } else { &path });
+            debug!(
+                "PROPFIND listing: {}",
+                if path.is_empty() { "/" } else { &path }
+            );
             let resources = self.propfind(&path, 1).await?;
 
             for resource in resources {
@@ -214,10 +217,7 @@ impl WebDavClient {
             .context("WebDAV connectivity check failed")?;
 
         if !resp.status().is_success() && resp.status() != 207 {
-            bail!(
-                "WebDAV server returned HTTP {} for OPTIONS",
-                resp.status()
-            );
+            bail!("WebDAV server returned HTTP {} for OPTIONS", resp.status());
         }
         Ok(())
     }
@@ -371,10 +371,7 @@ mod tests {
             resources[1].last_modified.as_deref(),
             Some("Mon, 01 Jan 2024 00:00:00 GMT")
         );
-        assert_eq!(
-            resources[1].content_type.as_deref(),
-            Some("text/plain")
-        );
+        assert_eq!(resources[1].content_type.as_deref(), Some("text/plain"));
     }
 
     #[test]
@@ -426,9 +423,6 @@ mod tests {
             client.resolve_url("docs/readme.txt"),
             "https://dav.example.com/files/docs/readme.txt"
         );
-        assert_eq!(
-            client.resolve_url(""),
-            "https://dav.example.com/files/"
-        );
+        assert_eq!(client.resolve_url(""), "https://dav.example.com/files/");
     }
 }

@@ -22,7 +22,6 @@ impl AppError {
     pub fn not_found(msg: impl Into<String>) -> Self {
         Self::NotFound(msg.into())
     }
-
 }
 
 impl IntoResponse for AppError {

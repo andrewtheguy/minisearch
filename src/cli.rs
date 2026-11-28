@@ -15,7 +15,11 @@ fn default_config_path() -> PathBuf {
 }
 
 #[derive(Parser)]
-#[command(name = "minisearch", version, about = "S3/WebDAV file browser with full-text search")]
+#[command(
+    name = "minisearch",
+    version,
+    about = "S3/WebDAV file browser with full-text search"
+)]
 pub struct Cli {
     #[arg(short, long, env = "MINISEARCH_CONFIG", default_value_os_t = default_config_path())]
     pub config: PathBuf,
@@ -92,7 +96,9 @@ fn parse_bind(s: &str) -> Result<BindTarget, String> {
         } else if let Some(port_str) = rest.strip_prefix(':') {
             (host.to_string(), parse_port(port_str)?)
         } else {
-            return Err(format!("unexpected characters after ']': '{rest}' (expected ':PORT' or nothing)"));
+            return Err(format!(
+                "unexpected characters after ']': '{rest}' (expected ':PORT' or nothing)"
+            ));
         }
     } else if let Some(colon_pos) = s.rfind(':') {
         let host = &s[..colon_pos];
@@ -126,7 +132,9 @@ fn parse_duration(s: &str) -> Result<Duration, String> {
         if c.is_ascii_digit() {
             current.push(c);
         } else {
-            let n: u64 = current.parse().map_err(|_| format!("invalid number in duration: {s}"))?;
+            let n: u64 = current
+                .parse()
+                .map_err(|_| format!("invalid number in duration: {s}"))?;
             current.clear();
             match c {
                 'h' => total_secs += n * 3600,
@@ -151,27 +159,42 @@ mod tests {
 
     #[test]
     fn bind_localhost_default() {
-        assert!(matches!(parse_bind("localhost:52378").unwrap(), BindTarget::Localhost(52378)));
+        assert!(matches!(
+            parse_bind("localhost:52378").unwrap(),
+            BindTarget::Localhost(52378)
+        ));
     }
 
     #[test]
     fn bind_localhost_custom_port() {
-        assert!(matches!(parse_bind("localhost:8080").unwrap(), BindTarget::Localhost(8080)));
+        assert!(matches!(
+            parse_bind("localhost:8080").unwrap(),
+            BindTarget::Localhost(8080)
+        ));
     }
 
     #[test]
     fn bind_localhost_no_port() {
-        assert!(matches!(parse_bind("localhost").unwrap(), BindTarget::Localhost(52378)));
+        assert!(matches!(
+            parse_bind("localhost").unwrap(),
+            BindTarget::Localhost(52378)
+        ));
     }
 
     #[test]
     fn bind_localhost_case_insensitive() {
-        assert!(matches!(parse_bind("LOCALHOST:9090").unwrap(), BindTarget::Localhost(9090)));
+        assert!(matches!(
+            parse_bind("LOCALHOST:9090").unwrap(),
+            BindTarget::Localhost(9090)
+        ));
     }
 
     #[test]
     fn bind_all_interfaces() {
-        assert!(matches!(parse_bind(":8080").unwrap(), BindTarget::AllInterfaces(8080)));
+        assert!(matches!(
+            parse_bind(":8080").unwrap(),
+            BindTarget::AllInterfaces(8080)
+        ));
     }
 
     #[test]
@@ -209,6 +232,9 @@ mod tests {
 
     #[test]
     fn bind_trailing_colon_uses_default_port() {
-        assert!(matches!(parse_bind("localhost:").unwrap(), BindTarget::Localhost(52378)));
+        assert!(matches!(
+            parse_bind("localhost:").unwrap(),
+            BindTarget::Localhost(52378)
+        ));
     }
 }

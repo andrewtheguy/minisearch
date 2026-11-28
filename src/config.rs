@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 pub const INDEX_DIR: &str = "tantivy_index";
 
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use aws_sdk_s3::config::Credentials;
 
 use crate::backend::Backend;
@@ -123,7 +123,8 @@ impl AppConfig {
             .with_context(|| format!("failed to read config file: {}", path.display()))?;
         let abs_config = std::fs::canonicalize(path)
             .with_context(|| format!("failed to resolve config path: {}", path.display()))?;
-        let config_dir = abs_config.parent()
+        let config_dir = abs_config
+            .parent()
             .context("config path has no parent directory")?;
         Self::from_toml_str(&contents, config_dir)
             .with_context(|| format!("failed to load config file: {}", path.display()))
@@ -311,7 +312,10 @@ webdav_password = "pass"
 
     #[test]
     fn rejects_relative_work_dir() {
-        let err = parse_error(&format!("work_dir = \"relative/path\"\n{}", s3_profile_toml("docs")));
+        let err = parse_error(&format!(
+            "work_dir = \"relative/path\"\n{}",
+            s3_profile_toml("docs")
+        ));
         assert_eq!(err, "work_dir must be an absolute path, got: relative/path");
     }
 
@@ -324,10 +328,7 @@ webdav_password = "pass"
     #[test]
     fn rejects_config_without_profiles() {
         let err = parse_error("work_dir = \"/tmp/workdir\"");
-        assert_eq!(
-            err,
-            "config must contain at least one [[profiles]] entry"
-        );
+        assert_eq!(err, "config must contain at least one [[profiles]] entry");
     }
 
     #[test]
@@ -358,22 +359,28 @@ webdav_password = "pass"
 
     #[test]
     fn rejects_s3_missing_fields() {
-        let toml = format!("work_dir = \"/tmp/workdir\"\n{}", r#"[[profiles]]
+        let toml = format!(
+            "work_dir = \"/tmp/workdir\"\n{}",
+            r#"[[profiles]]
 name = "bad"
 description = "missing s3 fields"
 backend = "s3"
-"#);
+"#
+        );
         let err = parse_error(&toml);
         assert!(err.contains("aws_access_key_id is required for s3 backend"));
     }
 
     #[test]
     fn rejects_webdav_missing_fields() {
-        let toml = format!("work_dir = \"/tmp/workdir\"\n{}", r#"[[profiles]]
+        let toml = format!(
+            "work_dir = \"/tmp/workdir\"\n{}",
+            r#"[[profiles]]
 name = "bad"
 description = "missing webdav fields"
 backend = "webdav"
-"#);
+"#
+        );
         let err = parse_error(&toml);
         assert!(err.contains("webdav_url is required for webdav backend"));
     }

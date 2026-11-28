@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use anyhow::Context;
-use tantivy::schema::{Field, Schema, TextFieldIndexing, TextOptions, STORED, STRING};
 use tantivy::Index;
+use tantivy::schema::{Field, STORED, STRING, Schema, TextFieldIndexing, TextOptions};
 
 const JIEBA_TOKENIZER_NAME: &str = "jieba";
 
@@ -97,8 +97,12 @@ mod tests {
         let index_path = dir.path().join("index");
         let schema = build_schema();
 
-        let created = open_or_create_index(&index_path, &schema.schema).await.unwrap();
-        let reopened = open_or_create_index(&index_path, &schema.schema).await.unwrap();
+        let created = open_or_create_index(&index_path, &schema.schema)
+            .await
+            .unwrap();
+        let reopened = open_or_create_index(&index_path, &schema.schema)
+            .await
+            .unwrap();
 
         assert_eq!(created.schema(), reopened.schema());
     }
@@ -108,7 +112,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let index_path = dir.path().join("index");
         let schema = build_schema();
-        open_or_create_index(&index_path, &schema.schema).await.unwrap();
+        open_or_create_index(&index_path, &schema.schema)
+            .await
+            .unwrap();
 
         let mut builder = Schema::builder();
         builder.add_text_field("different", STRING | STORED);
