@@ -3,16 +3,18 @@ use std::ops::{Bound, Range};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
+use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::header;
 use axum::response::IntoResponse;
-use axum::Json;
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use tantivy::collector::{Count, TopDocs};
-use tantivy::query::{BooleanQuery, Occur, Query as TantivyQuery, QueryParser, RangeQuery, TermQuery};
+use tantivy::query::{
+    BooleanQuery, Occur, Query as TantivyQuery, QueryParser, RangeQuery, TermQuery,
+};
 use tantivy::schema::{Field, IndexRecordOption, Value};
 use tantivy::tokenizer::{TextAnalyzer, TokenStream};
 use tantivy::{TantivyDocument, Term};
@@ -69,7 +71,11 @@ pub struct SearchSnippetSegment {
 }
 
 fn get_search(state: &ProfileState) -> SearchState {
-    state.search.read().unwrap_or_else(|e| e.into_inner()).clone()
+    state
+        .search
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 fn get_profile<'a>(state: &'a AppState, name: &str) -> Result<&'a ProfileEntry, AppError> {
@@ -80,15 +86,11 @@ fn get_profile<'a>(state: &'a AppState, name: &str) -> Result<&'a ProfileEntry, 
     }
 }
 
-pub async fn redirect_to_profile(
-    State(state): State<AppState>,
-) -> axum::response::Redirect {
+pub async fn redirect_to_profile(State(state): State<AppState>) -> axum::response::Redirect {
     axum::response::Redirect::temporary(&format!("/p/{}/browse/", state.profile.name))
 }
 
-pub async fn default_profile(
-    State(state): State<AppState>,
-) -> Json<serde_json::Value> {
+pub async fn default_profile(State(state): State<AppState>) -> Json<serde_json::Value> {
     Json(serde_json::json!({ "name": state.profile.name }))
 }
 
@@ -186,7 +188,15 @@ pub async fn search(
     let offset = (page - 1) * PAGE_LIMIT;
 
     let (total_count, top_docs) = searcher
-        .search(&query, &(Count, TopDocs::with_limit(PAGE_LIMIT).and_offset(offset).order_by_score()))
+        .search(
+            &query,
+            &(
+                Count,
+                TopDocs::with_limit(PAGE_LIMIT)
+                    .and_offset(offset)
+                    .order_by_score(),
+            ),
+        )
         .context("search failed")?;
 
     let snippet_terms = query_terms_for_field(&*query, schema.content);
@@ -228,7 +238,11 @@ pub async fn search(
         });
     }
 
-    let total_pages = if total_count == 0 { 0 } else { total_count.div_ceil(PAGE_LIMIT) };
+    let total_pages = if total_count == 0 {
+        0
+    } else {
+        total_count.div_ceil(PAGE_LIMIT)
+    };
 
     Ok(Json(SearchResponse {
         query: query_str,
@@ -390,9 +404,7 @@ fn best_fragment(text: &str, ranges: &[Range<usize>], max_chars: usize) -> Range
         let candidate = char_offsets[fragment_start_char]..char_offsets[fragment_end_char];
         let score = ranges
             .iter()
-            .filter(|highlight| {
-                highlight.start < candidate.end && highlight.end > candidate.start
-            })
+            .filter(|highlight| highlight.start < candidate.end && highlight.end > candidate.start)
             .count();
         if score > best_score || (score == best_score && candidate.start < best.start) {
             best = candidate;
@@ -486,7 +498,13 @@ pub async fn presign(
     let download = params.download;
 
     // S3 backends generate native presigned URLs; WebDAV falls back to HMAC-signed fetch URLs
-    let url = if let Some(url) = profile.state.backend.presign_url(&key, download).await.context("presign failed")? {
+    let url = if let Some(url) = profile
+        .state
+        .backend
+        .presign_url(&key, download)
+        .await
+        .context("presign failed")?
+    {
         url
     } else {
         generate_signed_url(&profile_name, &key, &state.signing_secret, download)
@@ -549,7 +567,11 @@ pub async fn fetch(
     proxy_webdav_file(&profile.state.backend, &key, download).await
 }
 
-async fn proxy_webdav_file(backend: &Backend, key: &str, download: bool) -> Result<axum::response::Response, AppError> {
+async fn proxy_webdav_file(
+    backend: &Backend,
+    key: &str,
+    download: bool,
+) -> Result<axum::response::Response, AppError> {
     let resp = backend
         .get_stream(key)
         .await
@@ -573,7 +595,10 @@ async fn proxy_webdav_file(backend: &Backend, key: &str, download: bool) -> Resu
 
     let mut builder = axum::response::Response::builder()
         .header(header::CONTENT_TYPE, &content_type)
-        .header(header::CONTENT_DISPOSITION, content_disposition(key, download));
+        .header(
+            header::CONTENT_DISPOSITION,
+            content_disposition(key, download),
+        );
     if !download {
         builder = builder.header(header::CONTENT_SECURITY_POLICY, "sandbox");
     }
@@ -670,7 +695,10 @@ mod tests {
 
     #[test]
     fn key_prefix_successor_handles_utf8_boundaries() {
-        assert_eq!(key_prefix_successor("Kilo-Code").as_deref(), Some("Kilo-Codf"));
+        assert_eq!(
+            key_prefix_successor("Kilo-Code").as_deref(),
+            Some("Kilo-Codf")
+        );
         assert_eq!(
             key_prefix_successor("\u{d7ff}").as_deref(),
             Some("\u{e000}"),

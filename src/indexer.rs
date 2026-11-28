@@ -6,7 +6,7 @@ use log::{debug, info, warn};
 use tantivy::collector::TopDocs;
 use tantivy::query::TermQuery;
 use tantivy::schema::{IndexRecordOption, Value};
-use tantivy::{doc, Searcher, Term, TantivyDocument};
+use tantivy::{Searcher, TantivyDocument, Term, doc};
 
 use crate::backend::Backend;
 use crate::search;
@@ -14,11 +14,61 @@ use crate::search;
 const MAX_CONTENT_INDEX_SIZE: u64 = 10 * 1024 * 1024;
 
 const TEXT_EXTENSIONS: &[&str] = &[
-    "txt", "md", "markdown", "rst", "json", "jsonc", "jsonl", "ndjson", "csv", "tsv", "log",
-    "xml", "html", "htm", "yml", "yaml", "toml", "ini", "conf", "cfg", "env", "css", "scss",
-    "less", "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "svelte", "py", "rb", "go", "rs",
-    "java", "kt", "swift", "c", "h", "cc", "cpp", "hpp", "sh", "bash", "zsh", "fish", "ps1",
-    "sql", "tf", "hcl", "gitignore", "editorconfig", "lock",
+    "txt",
+    "md",
+    "markdown",
+    "rst",
+    "json",
+    "jsonc",
+    "jsonl",
+    "ndjson",
+    "csv",
+    "tsv",
+    "log",
+    "xml",
+    "html",
+    "htm",
+    "yml",
+    "yaml",
+    "toml",
+    "ini",
+    "conf",
+    "cfg",
+    "env",
+    "css",
+    "scss",
+    "less",
+    "js",
+    "mjs",
+    "cjs",
+    "jsx",
+    "ts",
+    "tsx",
+    "vue",
+    "svelte",
+    "py",
+    "rb",
+    "go",
+    "rs",
+    "java",
+    "kt",
+    "swift",
+    "c",
+    "h",
+    "cc",
+    "cpp",
+    "hpp",
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "ps1",
+    "sql",
+    "tf",
+    "hcl",
+    "gitignore",
+    "editorconfig",
+    "lock",
 ];
 
 const TEXT_BASENAMES: &[&str] = &[
@@ -126,17 +176,12 @@ fn check_bucket_id(
     }
 }
 
-async fn validate_bucket_id(
-    backend: &Backend,
-    work_dir: &Path,
-) -> anyhow::Result<Option<String>> {
+async fn validate_bucket_id(backend: &Backend, work_dir: &Path) -> anyhow::Result<Option<String>> {
     let state = crate::state::read_state(work_dir).await;
     let state_exists = state.is_some();
     let local_id = state.as_ref().and_then(|s| s.bucket_id.as_deref());
 
-    let remote_id = backend
-        .get_marker_content(BUCKET_ID_MARKER)
-        .await?;
+    let remote_id = backend.get_marker_content(BUCKET_ID_MARKER).await?;
 
     let result = check_bucket_id(state_exists, local_id, remote_id.as_deref())?;
     if let Some(id) = &result {
@@ -168,7 +213,9 @@ fn lookup_last_modified(
 ) -> Option<String> {
     let term = Term::from_field_text(schema.key_raw, key);
     let query = TermQuery::new(term, IndexRecordOption::Basic);
-    let top_docs = searcher.search(&query, &TopDocs::with_limit(1).order_by_score()).ok()?;
+    let top_docs = searcher
+        .search(&query, &TopDocs::with_limit(1).order_by_score())
+        .ok()?;
     let (_score, doc_address) = top_docs.first()?;
     let doc: TantivyDocument = searcher.doc(*doc_address).ok()?;
     doc.get_first(schema.last_modified)
@@ -305,7 +352,13 @@ pub async fn run_indexer(
     }
 
     if let Some(searcher) = &lookup_searcher {
-        removed = remove_deleted_keys(searcher, &search_schema, &seen_keys, &failed_keys, &mut writer);
+        removed = remove_deleted_keys(
+            searcher,
+            &search_schema,
+            &seen_keys,
+            &failed_keys,
+            &mut writer,
+        );
     }
 
     writer.commit()?;
@@ -340,7 +393,11 @@ async fn write_state(
         state["bucket_id"] = serde_json::json!(id);
     }
     tokio::fs::create_dir_all(work_dir).await?;
-    tokio::fs::write(work_dir.join("state.json"), serde_json::to_string_pretty(&state)?).await?;
+    tokio::fs::write(
+        work_dir.join("state.json"),
+        serde_json::to_string_pretty(&state)?,
+    )
+    .await?;
     Ok(())
 }
 
@@ -382,12 +439,21 @@ mod tests {
 
     #[test]
     fn detects_text_files_by_extension_basename_and_dotfile() {
-        for key in ["notes.MD", "src/main.rs", "docs/README", ".gitignore", ".env"] {
+        for key in [
+            "notes.MD",
+            "src/main.rs",
+            "docs/README",
+            ".gitignore",
+            ".env",
+        ] {
             assert!(is_text_by_name(key), "{key} should be detected as text");
         }
 
         for key in ["image.png", "archive.tar.gz", ".DS_Store"] {
-            assert!(!is_text_by_name(key), "{key} should not be detected as text");
+            assert!(
+                !is_text_by_name(key),
+                "{key} should not be detected as text"
+            );
         }
     }
 
@@ -417,7 +483,9 @@ mod tests {
         assert!(!is_text_content_type("application/octet-stream"));
     }
 
-    async fn setup_index(keys: &[&str]) -> (tempfile::TempDir, tantivy::Index, search::SearchSchema) {
+    async fn setup_index(
+        keys: &[&str],
+    ) -> (tempfile::TempDir, tantivy::Index, search::SearchSchema) {
         let dir = tempfile::tempdir().unwrap();
         let index_path = dir.path().join("index");
         let schema = search::build_schema();
@@ -546,7 +614,10 @@ mod tests {
     #[test]
     fn bucket_id_state_has_local_no_marker() {
         let err = check_bucket_id(true, Some("abc123"), None).unwrap_err();
-        assert!(err.to_string().contains("has no .minisearch-bucketid marker"));
+        assert!(
+            err.to_string()
+                .contains("has no .minisearch-bucketid marker")
+        );
     }
 
     #[test]
